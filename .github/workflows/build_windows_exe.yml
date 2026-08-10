@@ -19,6 +19,12 @@ jobs:
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
 
+      - name: Fetch LFS objects from the public upstream
+        shell: bash
+        run: |
+          git remote add warp-upstream https://github.com/warpdotdev/warp.git
+          git lfs pull warp-upstream
+
       - uses: ./.github/actions/prepare_environment
         with:
           target_os: windows
