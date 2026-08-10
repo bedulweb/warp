@@ -1,8 +1,8 @@
 use windows::Win32::Foundation::{COLORREF, FALSE, HWND, TRUE};
 use windows::Win32::Graphics::Dwm::{DWMWA_CLOAK, DwmSetWindowAttribute};
 use windows::Win32::UI::WindowsAndMessaging::{
-    GWL_EXSTYLE, GetWindowLongPtrW, LWA_ALPHA, SetLayeredWindowAttributes, SetWindowLongPtrW,
-    WS_EX_LAYERED,
+    GWL_EXSTYLE, GetWindowLongPtrW, LWA_ALPHA, SetForegroundWindow, SetLayeredWindowAttributes,
+    SetWindowLongPtrW, WS_EX_LAYERED,
 };
 use windows_core::BOOL;
 use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
@@ -27,6 +27,9 @@ pub trait WindowExt {
     /// cross-window tab-drag preview relies on while hovering over a target
     /// window's tab bar.
     fn set_alpha(&self, alpha: f32) -> Result<(), Error>;
+
+    /// Requests that Windows make this window the foreground window.
+    fn set_foreground(&self) -> Result<(), Error>;
 }
 
 impl WindowExt for Window {
@@ -76,6 +79,20 @@ impl WindowExt for Window {
             SetLayeredWindowAttributes(hwnd, COLORREF(0), alpha_byte, LWA_ALPHA)?;
         }
 
+        Ok(())
+    }
+
+    fn set_foreground(&self) -> Result<(), Error> {
+        let Ok(RawWindowHandle::Win32(handle)) = self
+            .window_handle()
+            .map(|window_handle| window_handle.as_raw())
+        else {
+            return Err(Error::InvalidWindowHandle);
+        };
+
+        unsafe {
+            SetForegroundWindow(HWND(handle.hwnd.get() as _)).ok()?;
+        }
         Ok(())
     }
 }

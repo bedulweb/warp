@@ -1157,6 +1157,10 @@ impl Window {
                 window.set_visible(true);
             }
             window.focus_window();
+            #[cfg(windows)]
+            if let Err(err) = window.set_foreground() {
+                log::warn!("Failed to set the Warp window as foreground: {err:#}");
+            }
             window.set_window_level(*level);
         }
     }
@@ -1489,6 +1493,9 @@ fn create_window(
                 WindowStyle::NotStealFocus | WindowStyle::PositionedNoFocus
             ) {
                 window.focus_window();
+                if let Err(err) = window.set_foreground() {
+                    log::warn!("Failed to set the newly opened Warp window as foreground: {err:#}");
+                }
             }
 
             let rounded_corner_result = set_window_attribute(

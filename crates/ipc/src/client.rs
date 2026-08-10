@@ -77,6 +77,9 @@ pub struct Client {
     /// A reference to the background executor so that we don't drop it while waiting on tasks
     /// that use it to run to completion. Otherwise, it can hang when all references are dropped.
     _background_executor: Arc<Background>,
+
+    #[cfg(windows)]
+    server_process_id: Option<u32>,
 }
 
 impl Client {
@@ -87,7 +90,9 @@ impl Client {
         connection_address: ConnectionAddress,
         background_executor: Arc<Background>,
     ) -> Result<Self> {
-        let (reader, writer) = connect_client(connection_address).await?;
+        let (reader, writer, server_process_id) = connect_client(connection_address).await?;
+        #[cfg(not(windows))]
+        let _ = server_process_id;
         let (disconnect_tx, disconnect_rx) = async_channel::bounded(1);
         let (pending_request_info_tx, pending_request_info_rx) = async_channel::unbounded();
         let disconnect_tx_clone = disconnect_tx.clone();
@@ -115,7 +120,14 @@ impl Client {
             outbound_message_tx,
             disconnect_rx,
             _background_executor: background_executor,
+            #[cfg(windows)]
+            server_process_id,
         })
+    }
+
+    #[cfg(windows)]
+    pub fn server_process_id(&self) -> Option<u32> {
+        self.server_process_id
     }
 
     pub async fn wait_for_disconnect(&self) {

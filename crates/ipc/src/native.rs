@@ -11,16 +11,36 @@ pub(crate) mod client {
     use super::*;
     use crate::client::{ClientError, InitializationError, Result};
 
+    #[cfg(windows)]
+    fn server_process_id(stream: &LocalSocketStream) -> Option<u32> {
+        use std::os::windows::io::AsRawHandle;
+
+        use windows::Win32::Foundation::HANDLE;
+        use windows::Win32::System::Pipes::GetNamedPipeServerProcessId;
+
+        let mut process_id = 0;
+        unsafe {
+            GetNamedPipeServerProcessId(HANDLE(stream.as_raw_handle()), &mut process_id)
+                .ok()
+                .map(|_| process_id)
+        }
+    }
+
     /// Returns a tuple containing structs for reading and writing to a local socket, which is the
     /// underlying IPC transport for native (non-wasm) platforms.
     pub async fn connect_client(
         connection_address: ConnectionAddress,
-    ) -> Result<(impl AsyncRead + Unpin, impl AsyncWrite + Unpin)> {
+    ) -> Result<(impl AsyncRead + Unpin, impl AsyncWrite + Unpin, Option<u32>)> {
         let stream = LocalSocketStream::connect(connection_address.0.as_str())
             .compat()
             .await
             .map_err(|e| ClientError::Initialization(InitializationError::Io(e)))?;
-        Ok(stream.into_split())
+        #[cfg(windows)]
+        let server_process_id = server_process_id(&stream);
+        #[cfg(not(windows))]
+        let server_process_id = None;
+        let (reader, writer) = stream.into_split();
+        Ok((reader, writer, server_process_id))
     }
 }
 

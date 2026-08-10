@@ -54,6 +54,16 @@ pub(super) async fn forward_uri_to_sole_running_instance(
         background_executor,
     )
     .await?;
+
+    if let Some(process_id) = client.server_process_id()
+        && let Err(err) =
+            unsafe { windows::Win32::UI::WindowsAndMessaging::AllowSetForegroundWindow(process_id) }
+    {
+        log::warn!(
+            "Failed to allow the existing Warp instance to set the foreground window: {err}"
+        );
+    }
+
     let uri_service_caller = ipc::service_caller::<UriService>(Arc::new(client));
     let _ = uri_service_caller.call(urls).await?;
     Ok(())
